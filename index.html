@@ -148,7 +148,7 @@
     <span class="chip">📍 CGV 용산아이파크몰 · IMAX관</span>
     <span class="chip" id="backend">3D 준비 중…</span>
   </div>
-  <p class="notice">연습용 모의 예매입니다. 영화·시간·금액은 예시이고 실제로 결제되거나 예매되지 않습니다. 좌석 배치는 실제 상영관과 같습니다.</p>
+  <p class="notice">연습용 모의 예매입니다. 영화·상영 시간·잔여석 수는 CGV 실제 편성이지만, 금액과 팔린 자리 위치는 예시이고 실제로 결제되거나 예매되지 않습니다. 좌석 배치는 실제 상영관과 같습니다.</p>
   <nav class="stepper" id="stepper" aria-label="예매 단계"></nav>
 
   <section class="card" data-step="movie">
@@ -163,7 +163,7 @@
   </section>
 
   <section class="card" data-step="people" hidden>
-    <h2>인원 선택 <span class="chip">최대 8명</span></h2>
+    <h2>인원 선택 <span class="chip" id="peopleMax">최대 8명</span></h2>
     <div class="people" id="people"></div>
   </section>
 
@@ -305,15 +305,23 @@ function occlusion(s) {
 console.assert(seats.length === 624, '좌석 수가 624가 아님', seats.length);
 console.assert(occlusion(byId.A23) === 0 && occlusion(byId.B23) > 0, '가림 계산 이상');
 
-// ══ 예매 데이터 (가상의 예시) ══
+// ══ 예매 데이터: CGV 공식 극장별 예매 화면에서 IMAX관 편성만 옮김 ══
+// 조회 시각 2026-12-06 02:12(한국 시간). 잔여석 수는 그 시각 기준이고, 어느 자리가 팔렸는지는 알 수 없어 예시로 배치함
+const CHECKED_AT = '2026-12-06 02:12';
+const DUNE_T = [['07:00', '09:40', '조조'], ['10:05', '12:45'], ['13:10', '15:50'], ['16:15', '18:55'], ['19:20', '22:00'], ['22:25', '25:05'], ['25:30', '28:10', '심야']];
+const duneDay = left => DUNE_T.map(([t, end, tag], i) => ({ t, end, left: left[i], tag }));
 const MOVIES = [
-  { id: 'm1', title: '은하 너머로', en: 'BEYOND THE GALAXY', genre: 'SF·모험', age: '12', ageCls: 'a12', mins: 148, bg: 'linear-gradient(160deg,#0b1026 10%,#3730a3 55%,#f472b6)', times: ['07:30', '13:10', '18:50'], pop: 0.75 },
-  { id: 'm2', title: '마지막 레일', en: 'THE LAST RAIL', genre: '액션', age: '15', ageCls: 'a15', mins: 124, bg: 'linear-gradient(160deg,#1c1917 10%,#9a3412 60%,#fbbf24)', times: ['10:20', '16:00'], pop: 0.55 },
-  { id: 'm3', title: '고래의 노래', en: 'SONG OF WHALES', genre: '다큐멘터리', age: '전체', ageCls: 'all', mins: 96, bg: 'linear-gradient(160deg,#042f2e 10%,#0e7490 55%,#a5f3fc)', times: ['21:40'], pop: 0.35 },
+  { id: 'hope', title: '호프', en: 'HOPE', info: '청룡영화상 최우수작품상 수상 기념 앵콜 상영', age: '15', ageCls: 'a15', mins: 156, bg: 'linear-gradient(160deg,#0c0a09 10%,#7f1d1d 55%,#f59e0b)',
+    shows: { '2026-12-06': [{ t: '22:00', end: '24:46', left: 412, tag: '앵콜' }], '2026-12-07': [{ t: '22:00', end: '24:46', left: 454, tag: '앵콜' }], '2026-12-08': [{ t: '22:00', end: '24:46', left: 452, tag: '앵콜' }] } },
+  { id: 'dune3', title: '듄-파트 3', en: 'DUNE: PART THREE', info: '액션 · 12월 16일 개봉', age: '12', ageCls: 'a12', mins: 150, bg: 'linear-gradient(160deg,#1c1206 10%,#9a5b13 55%,#fde68a)',
+    shows: { '2026-12-16': duneDay([0, 0, 3, 6, 4, 4, 6]), '2026-12-17': duneDay([5, 6, 6, 6, 6, 6, 7]), '2026-12-18': duneDay([6, 6, 6, 6, 6, 6, 7]),
+      '2026-12-19': duneDay([6, 6, 4, 6, 6, 6, 6]), '2026-12-20': duneDay([4, 5, 4, 6, 6, 7, 11]) } },
 ];
+const dateKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const keyDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const PRICES = [{ key: 'adult', name: '일반', price: 20000 }, { key: 'teen', name: '청소년', price: 17000 }, { key: 'pref', name: '경로·우대', price: 10000 }]; // 예시 금액
 const STEPS = [['movie', '영화'], ['time', '날짜·시간'], ['people', '인원'], ['seat', '좌석'], ['pay', '결제'], ['ticket', '티켓']];
-const B = { step: 'movie', movie: null, date: null, time: null, people: { adult: 2, teen: 0, pref: 0 }, seats: [], sold: new Set(), ticket: null };
+const B = { step: 'movie', movie: null, date: null, time: null, show: null, people: { adult: 2, teen: 0, pref: 0 }, seats: [], sold: new Set(), ticket: null };
 const headcount = () => Object.values(B.people).reduce((a, b) => a + b, 0);
 const total = () => PRICES.reduce((s, p) => s + p.price * B.people[p.key], 0);
 const dayName = d => '일월화수목금토'[d.getDay()];
@@ -324,15 +332,16 @@ function rng(seedStr) { // 상영 회차마다 같은 판매 좌석이 나오도
   for (const c of seedStr) h = Math.imul(h ^ c.charCodeAt(0), 3432918353), h = h << 13 | h >>> 19;
   return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
 }
-function soldFor(movie, date, time) {
-  const r = rng(movie.id + date.toDateString() + time), set = new Set();
-  const hour = +time.slice(0, 2), base = movie.pop * (hour >= 18 ? 1.1 : hour < 10 ? 0.6 : 0.9);
-  for (const s of seats) {
+// 잔여석 수(실제)에 맞춰 팔린 자리 수를 정확히 맞추고, 위치는 가운데·중간 열일수록 먼저 팔린 것으로 예시 배치
+function soldFor(movie, key, show) {
+  const r = rng(movie.id + key + show.t);
+  const ranked = seats.map(s => {
     const center = 1 - Math.min(1, Math.abs(s.n - 23) / 22), mid = 1 - Math.min(1, Math.abs(s.ri - 9.5) / 9);
-    if (r() < base * (0.35 + 0.45 * center + 0.35 * mid)) set.add(s.id);
-  }
-  return set;
+    return [s.id, Math.pow(r(), 1 / (0.2 + center + mid))]; // 가중 무작위 순위
+  }).sort((a, b) => b[1] - a[1]);
+  return new Set(ranked.slice(0, 624 - show.left).map(x => x[0]));
 }
+console.assert(soldFor(MOVIES[0], '2026-12-06', MOVIES[0].shows['2026-12-06'][0]).size === 212, '판매 좌석 수 계산 이상');
 function startTime(date, time) { const d = new Date(date); const [h, m] = time.split(':'); d.setHours(+h, +m, 0, 0); return d; }
 
 // ══ 예매 화면 ══
@@ -370,42 +379,52 @@ $('nextBtn').onclick = () => {
 $('agree').onchange = renderBar;
 
 function renderMovies() {
-  $('movies').innerHTML = MOVIES.map(m => `<button class="movie ${B.movie === m ? 'on' : ''}" data-id="${m.id}">
-    <div class="poster" style="background:${m.bg}"><span class="fmt">IMAX</span><span class="en">${m.en}</span><span class="ttl">${m.title}</span></div>
-    <div class="meta"><span class="age ${m.ageCls}">${m.age}</span>${m.genre} · ${m.mins}분 · 가상의 예시 영화</div></button>`).join('');
+  $('movies').innerHTML = MOVIES.map(m => {
+    const days = Object.keys(m.shows).sort(), d0 = keyDate(days[0]), d1 = keyDate(days.at(-1));
+    return `<button class="movie ${B.movie === m ? 'on' : ''}" data-id="${m.id}">
+    <div class="poster" style="background:${m.bg}"><span class="fmt">IMAX LASER</span><span class="en">${m.en}</span><span class="ttl">${m.title}</span></div>
+    <div class="meta"><span class="age ${m.ageCls}">${m.age}</span>${m.mins}분 · ${m.info}<br>IMAX관 상영: ${d0.getMonth() + 1}/${d0.getDate()}~${d1.getMonth() + 1}/${d1.getDate()} · ${Object.values(m.shows).flat().length}회</div></button>`;
+  }).join('') + `<p class="notice" style="grid-column:1/-1">CGV 용산아이파크몰 IMAX관에서 실제로 잡혀 있는 상영만 넣었습니다(CGV 공식 예매 화면, ${CHECKED_AT} 조회). 12월 9~15일은 조회 시점에 IMAX관 시간표가 없었고, 듄-파트 3은 12월 20일까지만 확인했습니다. 포스터는 저작권 때문에 색으로 대신했습니다.</p>`;
 }
 $('movies').onclick = e => {
   const id = e.target.closest('.movie')?.dataset.id; if (!id) return;
   const m = MOVIES.find(x => x.id === id);
-  if (B.movie !== m) { B.movie = m; B.time = null; B.seats = []; }
+  if (B.movie !== m) { B.movie = m; B.date = null; B.time = null; B.show = null; B.seats = []; }
   go('time');
 };
 function renderTimes() {
-  $('timeMovie').textContent = B.movie.title;
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  if (!B.date) B.date = today;
-  $('dates').innerHTML = Array.from({ length: 7 }, (_, i) => { const d = new Date(today); d.setDate(d.getDate() + i); return d; })
-    .map(d => `<button class="date ${d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''} ${d.getTime() === B.date.getTime() ? 'on' : ''}" data-t="${d.getTime()}"><small>${d.getTime() === today.getTime() ? '오늘' : dayName(d)}</small><b>${d.getDate()}</b></button>`).join('');
-  const now = Date.now();
-  $('times').innerHTML = B.movie.times.map(t => {
-    const past = startTime(B.date, t).getTime() < now, left = 624 - soldFor(B.movie, B.date, t).size;
-    return `<button class="time ${B.time === t ? 'on' : ''}" data-time="${t}" ${past ? 'disabled' : ''}><b>${t}</b><small>${past ? '상영 시작됨' : `잔여 ${left} / 624석`}</small></button>`;
+  $('timeMovie').textContent = `${B.movie.title} · IMAX관 · 잔여석은 ${CHECKED_AT} 기준`;
+  const now = Date.now(), todayKey = dateKey(new Date());
+  const isPast = (k, s) => startTime(keyDate(k), s.t).getTime() < now;
+  const days = Object.keys(B.movie.shows).sort();
+  if (!B.date) B.date = keyDate(days.find(k => B.movie.shows[k].some(s => !isPast(k, s) && s.left > 0)) || days[0]);
+  const cur = dateKey(B.date);
+  $('dates').innerHTML = days.map(k => { const d = keyDate(k);
+    return `<button class="date ${d.getDay() === 0 ? 'sun' : d.getDay() === 6 ? 'sat' : ''} ${k === cur ? 'on' : ''}" data-k="${k}"><small>${k === todayKey ? '오늘' : dayName(d)}</small><b>${d.getMonth() + 1}.${d.getDate()}</b></button>`; }).join('');
+  $('times').innerHTML = (B.movie.shows[cur] || []).map(s => {
+    const past = isPast(cur, s), out = s.left === 0;
+    return `<button class="time ${B.time === s.t ? 'on' : ''}" data-time="${s.t}" ${past || out ? 'disabled' : ''}><b>${s.t}</b><small>~${s.end}${s.tag ? ' · ' + s.tag : ''}<br>${past ? '상영 시작됨' : out ? '매진' : `잔여 ${s.left} / 624석`}</small></button>`;
   }).join('');
 }
-$('dates').onclick = e => { const t = e.target.closest('.date')?.dataset.t; if (!t) return; B.date = new Date(+t); B.time = null; B.seats = []; renderTimes(); renderBar(); };
+$('dates').onclick = e => { const k = e.target.closest('.date')?.dataset.k; if (!k) return; B.date = keyDate(k); B.time = null; B.show = null; B.seats = []; renderTimes(); renderBar(); };
 $('times').onclick = e => {
   const t = e.target.closest('.time')?.dataset.time; if (!t) return;
-  if (B.time !== t) { B.time = t; B.seats = []; B.sold = soldFor(B.movie, B.date, t); }
+  const key = dateKey(B.date), show = B.movie.shows[key].find(s => s.t === t);
+  if (B.time !== t) { B.time = t; B.show = show; B.seats = []; B.sold = soldFor(B.movie, key, show); }
+  const max = Math.min(8, show.left);
+  for (const p of PRICES) while (headcount() > max && B.people[p.key] > 0) B.people[p.key]--;
   renderTimes(); renderBar();
 };
+const maxPeople = () => Math.min(8, B.show?.left ?? 8);
 function renderPeople() {
+  $('peopleMax').textContent = `최대 ${maxPeople()}명${maxPeople() < 8 ? ' (남은 좌석 수)' : ''}`;
   $('people').innerHTML = PRICES.map(p => `<div class="person"><div><b>${p.name}</b><small>${won(p.price)} <em class="est">예시 금액</em></small></div>
     <div class="counter"><button data-k="${p.key}" data-d="-1" aria-label="${p.name} 빼기">−</button><output>${B.people[p.key]}</output><button data-k="${p.key}" data-d="1" aria-label="${p.name} 더하기">+</button></div></div>`).join('');
 }
 $('people').onclick = e => {
   const b = e.target.closest('[data-k]'); if (!b) return;
   const k = b.dataset.k, d = +b.dataset.d;
-  if (d > 0 && headcount() >= 8) return;
+  if (d > 0 && headcount() >= maxPeople()) return;
   B.people[k] = Math.max(0, B.people[k] + d);
   if (B.seats.length > headcount()) B.seats.length = headcount();
   renderPeople(); renderBar();
@@ -503,7 +522,7 @@ function renderTicket() {
   for (const [fx, fy] of [[0, 0], [22, 0], [0, 22]]) { g.fillStyle = '#111'; g.fillRect(fx, fy, 7, 7); g.fillStyle = '#fff'; g.fillRect(fx + 1, fy + 1, 5, 5); g.fillStyle = '#111'; g.fillRect(fx + 2, fy + 2, 3, 3); }
 }
 $('enterBtn').onclick = () => startWalk();
-$('restartBtn').onclick = () => { Object.assign(B, { movie: null, date: null, time: null, seats: [], ticket: null }); go('movie'); };
+$('restartBtn').onclick = () => { Object.assign(B, { movie: null, date: null, time: null, show: null, seats: [], ticket: null }); go('movie'); };
 
 // ══ 3D 극장 ══
 let renderer, pipeline = null, scene, mainCam, cams = [], ready;
@@ -581,7 +600,7 @@ function drawFilm(now) {
     });
   }
   if (lt < 3.5 || (lt > 12 && lt < 15)) { fg.fillStyle = `rgba(255,255,255,${Math.min(1, Math.min(lt % 12, 3.5 - (lt % 12) + 1))})`; fg.font = '800 76px system-ui,"Malgun Gothic",sans-serif'; fg.fillText(title, W / 2, H * 0.3); }
-  fg.fillStyle = '#ffffff66'; fg.font = '400 18px system-ui,"Malgun Gothic",sans-serif'; fg.textAlign = 'right'; fg.fillText('예시 영상', W - 24, H - 24);
+  fg.fillStyle = '#ffffff66'; fg.font = '400 18px system-ui,"Malgun Gothic",sans-serif'; fg.textAlign = 'right'; fg.fillText('예시 영상 · 실제 영화 장면 아님', W - 24, H - 24);
 }
 
 function buildScene() {
