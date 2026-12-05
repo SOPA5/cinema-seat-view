@@ -38,7 +38,9 @@
   .movie { text-align:left; background:var(--card2); border:2px solid transparent; border-radius:14px; padding:0; overflow:hidden; }
   .movie:hover { border-color:var(--accent2); }
   .movie.on { border-color:var(--accent); }
-  .poster { aspect-ratio:2/2.6; display:flex; flex-direction:column; justify-content:flex-end; padding:14px; position:relative; }
+  .poster { aspect-ratio:27/40; display:flex; flex-direction:column; justify-content:flex-end; padding:14px; position:relative; overflow:hidden; }
+  .poster img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .movie .meta b { display:block; color:var(--text); font-size:16px; margin-bottom:2px; }
   .poster .ttl { font-size:22px; font-weight:800; text-shadow:0 2px 10px #000a; }
   .poster .en { font-size:11px; letter-spacing:.2em; opacity:.8; }
   .poster .fmt { position:absolute; top:10px; right:10px; font-size:11px; font-weight:800; background:#000a; padding:2px 8px; border-radius:6px; }
@@ -147,6 +149,7 @@
     <h1>영화 예매</h1>
     <span class="chip">📍 CGV 용산아이파크몰 · IMAX관</span>
     <span class="chip" id="backend">3D 준비 중…</span>
+    <button class="btn primary" id="roamBtn" style="margin-left:auto">🚶 상영관 둘러보기 (예매 없이 걸어 다니기)</button>
   </div>
   <p class="notice">연습용 모의 예매입니다. 영화·상영 시간·잔여석 수는 CGV 실제 편성이지만, 금액과 팔린 자리 위치는 예시이고 실제로 결제되거나 예매되지 않습니다. 좌석 배치는 실제 상영관과 같습니다.</p>
   <nav class="stepper" id="stepper" aria-label="예매 단계"></nav>
@@ -241,7 +244,7 @@
     <div class="prompt" id="prompt" hidden></div>
     <div class="mission"><div class="arrow" id="arrow">↑</div><div id="mission" style="text-align:left"></div>
       <button class="btn" id="autoBtn">자동으로 걸어가기</button></div>
-    <div class="keys">W A S D 걷기 · Shift 달리기 · 드래그나 ← → 로 둘러보기 · 내 좌석 앞에서 E 앉기</div>
+    <div class="keys">W A S D 걷기 · Shift 달리기 · 드래그나 ← → 로 둘러보기 · 좌석 앞에서 E 앉기</div>
   </div>
   <div id="toast" hidden></div>
   <div id="drop" hidden>여기에 놓으면 스크린에 바로 나옵니다</div>
@@ -311,9 +314,9 @@ const CHECKED_AT = '2026-12-06 02:12';
 const DUNE_T = [['07:00', '09:40', '조조'], ['10:05', '12:45'], ['13:10', '15:50'], ['16:15', '18:55'], ['19:20', '22:00'], ['22:25', '25:05'], ['25:30', '28:10', '심야']];
 const duneDay = left => DUNE_T.map(([t, end, tag], i) => ({ t, end, left: left[i], tag }));
 const MOVIES = [
-  { id: 'hope', title: '호프', en: 'HOPE', info: '청룡영화상 최우수작품상 수상 기념 앵콜 상영', age: '15', ageCls: 'a15', mins: 156, bg: 'linear-gradient(160deg,#0c0a09 10%,#7f1d1d 55%,#f59e0b)',
+  { id: 'hope', title: '호프', en: 'HOPE', poster: 'https://cdn.cgv.co.kr/cgvpomsfilm/Movie/Thumbnail/Poster/030001/30001297/30001297_320.jpg', info: '청룡영화상 최우수작품상 수상 기념 앵콜 상영', age: '15', ageCls: 'a15', mins: 156, bg: 'linear-gradient(160deg,#0c0a09 10%,#7f1d1d 55%,#f59e0b)',
     shows: { '2026-12-06': [{ t: '22:00', end: '24:46', left: 412, tag: '앵콜' }], '2026-12-07': [{ t: '22:00', end: '24:46', left: 454, tag: '앵콜' }], '2026-12-08': [{ t: '22:00', end: '24:46', left: 452, tag: '앵콜' }] } },
-  { id: 'dune3', title: '듄-파트 3', en: 'DUNE: PART THREE', info: '액션 · 12월 16일 개봉', age: '12', ageCls: 'a12', mins: 150, bg: 'linear-gradient(160deg,#1c1206 10%,#9a5b13 55%,#fde68a)',
+  { id: 'dune3', title: '듄-파트 3', en: 'DUNE: PART THREE', poster: 'https://cdn.cgv.co.kr/cgvpomsfilm/Movie/Thumbnail/Poster/030001/30001790/30001790_320.jpg', info: '액션 · 12월 16일 개봉', age: '12', ageCls: 'a12', mins: 150, bg: 'linear-gradient(160deg,#1c1206 10%,#9a5b13 55%,#fde68a)',
     shows: { '2026-12-16': duneDay([0, 0, 3, 6, 4, 4, 6]), '2026-12-17': duneDay([5, 6, 6, 6, 6, 6, 7]), '2026-12-18': duneDay([6, 6, 6, 6, 6, 6, 7]),
       '2026-12-19': duneDay([6, 6, 4, 6, 6, 6, 6]), '2026-12-20': duneDay([4, 5, 4, 6, 6, 7, 11]) } },
 ];
@@ -382,9 +385,9 @@ function renderMovies() {
   $('movies').innerHTML = MOVIES.map(m => {
     const days = Object.keys(m.shows).sort(), d0 = keyDate(days[0]), d1 = keyDate(days.at(-1));
     return `<button class="movie ${B.movie === m ? 'on' : ''}" data-id="${m.id}">
-    <div class="poster" style="background:${m.bg}"><span class="fmt">IMAX LASER</span><span class="en">${m.en}</span><span class="ttl">${m.title}</span></div>
-    <div class="meta"><span class="age ${m.ageCls}">${m.age}</span>${m.mins}분 · ${m.info}<br>IMAX관 상영: ${d0.getMonth() + 1}/${d0.getDate()}~${d1.getMonth() + 1}/${d1.getDate()} · ${Object.values(m.shows).flat().length}회</div></button>`;
-  }).join('') + `<p class="notice" style="grid-column:1/-1">CGV 용산아이파크몰 IMAX관에서 실제로 잡혀 있는 상영만 넣었습니다(CGV 공식 예매 화면, ${CHECKED_AT} 조회). 12월 9~15일은 조회 시점에 IMAX관 시간표가 없었고, 듄-파트 3은 12월 20일까지만 확인했습니다. 포스터는 저작권 때문에 색으로 대신했습니다.</p>`;
+    <div class="poster" style="background:${m.bg}"><img src="${m.poster}" alt="${m.title} 포스터" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><span class="fmt">IMAX LASER</span></div>
+    <div class="meta"><b>${m.title}</b><span class="age ${m.ageCls}">${m.age}</span>${m.mins}분 · ${m.info}<br>IMAX관 상영: ${d0.getMonth() + 1}/${d0.getDate()}~${d1.getMonth() + 1}/${d1.getDate()} · ${Object.values(m.shows).flat().length}회</div></button>`;
+  }).join('') + `<p class="notice" style="grid-column:1/-1">CGV 용산아이파크몰 IMAX관에서 실제로 잡혀 있는 상영만 넣었습니다(CGV 공식 예매 화면, ${CHECKED_AT} 조회). 12월 9~15일은 조회 시점에 IMAX관 시간표가 없었고, 듄-파트 3은 12월 20일까지만 확인했습니다. 포스터는 CGV 공식 이미지입니다.</p>`;
 }
 $('movies').onclick = e => {
   const id = e.target.closest('.movie')?.dataset.id; if (!id) return;
@@ -521,7 +524,8 @@ function renderTicket() {
   for (let y = 0; y < 29; y++) for (let x = 0; x < 29; x++) if (r() < 0.5) g.fillRect(x, y, 1, 1);
   for (const [fx, fy] of [[0, 0], [22, 0], [0, 22]]) { g.fillStyle = '#111'; g.fillRect(fx, fy, 7, 7); g.fillStyle = '#fff'; g.fillRect(fx + 1, fy + 1, 5, 5); g.fillStyle = '#111'; g.fillRect(fx + 2, fy + 2, 3, 3); }
 }
-$('enterBtn').onclick = () => startWalk();
+$('enterBtn').onclick = () => startWalk(null, false);
+$('roamBtn').onclick = () => startWalk(null, true);
 $('restartBtn').onclick = () => { Object.assign(B, { movie: null, date: null, time: null, show: null, seats: [], ticket: null }); go('movie'); };
 
 // ══ 3D 극장 ══
@@ -767,7 +771,7 @@ async function openSeats(ids, kind) {
   marker.visible = false;
   if (kind === 'seated') {
     lightTarget = 0.1; film = { state: 'preshow', t0: performance.now() };
-    $('viewTitle').textContent = `${B.movie.title} · ${ids[0]} 좌석에서 관람 중`;
+    $('viewTitle').textContent = `${B.movie?.title || 'IMAX'} · ${ids[0]} 좌석에서 관람 중`;
     $('panels').innerHTML = `<div class="panel"><h2>${viewSeats[0].row}열 ${viewSeats[0].n}번 <button class="btn" id="standBtn">일어나서 걷기</button></h2>${metricRows(viewSeats[0])}</div>`;
     $('standBtn').onclick = () => startWalk(viewSeats[0]);
     media.video?.play().catch(() => {});
@@ -776,7 +780,7 @@ async function openSeats(ids, kind) {
     $('viewTitle').textContent = kind === 'compare' ? `${ids[0]} ↔ ${ids[1]} 비교 · 드래그로 함께 둘러보기` : `${ids[0]} 시야 미리보기 · 드래그로 둘러보기`;
     $('panels').innerHTML = viewSeats.map(s => seatPanel(s, B.sold.has(s.id) ? '<span class="chip">판매 완료</span>' : '')).join('');
   }
-  $('backBtn').textContent = returnTo === 'ticket' ? '← 티켓으로' : '← 좌석 선택으로';
+  $('backBtn').textContent = { ticket: '← 티켓으로', booking: '← 예매 화면으로' }[returnTo] || '← 좌석 선택으로';
   $('divider').hidden = kind !== 'compare';
   $('walkhud').hidden = true; $('cross').hidden = true; $('resetBtn').hidden = false;
   showView(true);
@@ -799,24 +803,35 @@ async function initPhysics() {
   pBody = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(-14, 0.8, 3));
   pCol = world.createCollider(RAPIER.ColliderDesc.capsule(0.55, 0.2), pBody);
 }
-async function startWalk(fromSeat) {
+// roam: 예매 없이 자유롭게 둘러보기(빈자리 아무 곳에나 앉기). 아니면 티켓의 내 좌석으로 안내
+let roam = false;
+const occupiedSeat = id => B.sold.has(id) || !!(B.ticket && B.ticket.seats.includes(id) && (roam || id !== B.ticket.mine));
+async function startWalk(fromSeat, asRoam = roam) {
+  roam = asRoam || !B.ticket;
   try { await ready; $('backend').textContent += ' · 물리 불러오는 중…'; await initPhysics(); }
   catch (err) { console.error(err); $('backend').textContent = '걷기용 물리 엔진을 불러오지 못함'; return; }
   finally { $('backend').textContent = $('backend').textContent.replace(' · 물리 불러오는 중…', RAPIER ? ' · 물리: Rapier' : ''); $('backend').textContent = $('backend').textContent.replace(/( · 물리: Rapier)+/, ' · 물리: Rapier'); }
-  returnTo = 'ticket';
+  returnTo = roam ? 'booking' : 'ticket';
   const p = fromSeat ? { x: fromSeat.x, y: fromSeat.h + 0.8, z: fromSeat.zf + 0.3 } : { x: -14, y: 0.8, z: 3 };
   pBody.setTranslation(p, true); pBody.setNextKinematicTranslation(p);
   vy = 0; mode = 'walk'; auto = null;
   look = { yaw: fromSeat ? Math.PI / 2 : Math.PI, pitch: 0 };
   if (!fromSeat) { film = { state: 'lobby', t0: performance.now() }; lightTarget = light = 1; }
   else { lightTarget = 0.35; }
-  setAudience([B.ticket.mine]);
-  const mine = byId[B.ticket.mine];
-  marker.material.map = label(`내 좌석 ${mine.id}`, 256, 128, '#e11d48', '#fff', 54); marker.material.needsUpdate = true;
-  marker.position.set(mine.x, mine.h + 1.75, mine.zf + 0.85); marker.visible = true;
-  $('viewTitle').textContent = `${B.movie.title} · ${B.time} 상영 · 입장`;
-  $('backBtn').textContent = '← 티켓으로';
-  $('mission').innerHTML = `<b>내 좌석 ${mine.row}열 ${mine.n}번</b><br><small id="missionSub"></small>`;
+  setAudience(roam ? [] : [B.ticket.mine]);
+  $('arrow').hidden = $('autoBtn').hidden = roam; marker.visible = !roam;
+  if (roam) {
+    $('viewTitle').textContent = `상영관 둘러보기${B.time ? ` · ${B.movie.title} ${B.time} 회차 관객 표시` : ' · 빈 상영관'}`;
+    $('backBtn').textContent = '← 예매 화면으로';
+    $('mission').innerHTML = `<b>자유롭게 둘러보기</b><br><small id="missionSub">빈 좌석 앞에서 E로 앉아 그 자리 시야를 봅니다</small>`;
+  } else {
+    const mine = byId[B.ticket.mine];
+    marker.material.map = label(`내 좌석 ${mine.id}`, 256, 128, '#e11d48', '#fff', 54); marker.material.needsUpdate = true;
+    marker.position.set(mine.x, mine.h + 1.75, mine.zf + 0.85);
+    $('viewTitle').textContent = `${B.movie.title} · ${B.time} 상영 · 입장`;
+    $('backBtn').textContent = '← 티켓으로';
+    $('mission').innerHTML = `<b>내 좌석 ${mine.row}열 ${mine.n}번</b><br><small id="missionSub"></small>`;
+  }
   $('panels').innerHTML = ''; $('divider').hidden = true; $('walkhud').hidden = false; $('cross').hidden = false; $('resetBtn').hidden = true;
   showView(true);
 }
@@ -858,7 +873,7 @@ function updateWalk(dt) {
   return moving;
 }
 function walkHud() {
-  const q = pBody.translation(), feet = q.y - 0.77, mine = byId[B.ticket.mine];
+  const q = pBody.translation(), feet = q.y - 0.77;
   mainCam.position.set(q.x, q.y + 0.85 + Math.sin(bob) * 0.025, q.z);
   nearSeat = null; let best = 0.95;
   for (const s of seats) {
@@ -868,6 +883,11 @@ function walkHud() {
   }
   const pr = $('prompt');
   pr.hidden = !nearSeat;
+  if (roam) {
+    if (nearSeat) { const taken = occupiedSeat(nearSeat.id); pr.className = 'prompt' + (taken ? ' bad' : ''); pr.textContent = taken ? `${nearSeat.id}에는 다른 관객이 앉아 있어요` : `E 를 눌러 ${nearSeat.row}열 ${nearSeat.n}번에 앉기`; }
+    return;
+  }
+  const mine = byId[B.ticket.mine];
   if (nearSeat) {
     const isMine = nearSeat.id === mine.id;
     pr.className = 'prompt' + (isMine ? '' : ' bad');
@@ -886,7 +906,8 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (e.code === 'Escape') showView(false);
   if (mode === 'walk' && e.code === 'KeyE' && nearSeat) {
-    if (nearSeat.id === B.ticket.mine) openSeats([nearSeat.id], 'seated'); else toast(`${nearSeat.id}는 내 자리가 아니에요. 내 좌석은 ${B.ticket.mine}입니다.`);
+    if (roam) occupiedSeat(nearSeat.id) ? toast(`${nearSeat.id}에는 다른 관객이 앉아 있어요`) : openSeats([nearSeat.id], 'seated');
+    else if (nearSeat.id === B.ticket.mine) openSeats([nearSeat.id], 'seated'); else toast(`${nearSeat.id}는 내 자리가 아니에요. 내 좌석은 ${B.ticket.mine}입니다.`);
   }
   if (mode === 'walk' && /^(KeyW|KeyA|KeyS|KeyD)$/.test(e.code) && auto) { auto = null; $('autoBtn').textContent = '자동으로 걸어가기'; }
 });
