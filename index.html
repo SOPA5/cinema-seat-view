@@ -561,7 +561,7 @@ const stars = Array.from({ length: 420 }, () => [Math.random() - 0.5, Math.rando
 function drawFilm(now) {
   const W = 1024, H = 740, t = (now - film.t0) / 1000;
   fg.textAlign = 'center'; fg.textBaseline = 'middle';
-  const title = B.movie?.title || '은하 너머로';
+  const title = B.movie?.title || 'IMAX';
   if (film.state === 'lobby') {
     const gr = fg.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#111827'); gr.addColorStop(1, '#3b0a18'); fg.fillStyle = gr; fg.fillRect(0, 0, W, H);
     fg.fillStyle = '#fff'; fg.font = '800 64px system-ui,"Malgun Gothic",sans-serif'; fg.fillText(title, W / 2, H * 0.36);
