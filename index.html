@@ -175,9 +175,8 @@
     <div class="seatwrap">
       <div>
         <div class="modes" role="group" aria-label="좌석 화면 방식">
-          <button class="btn" data-mode="pick" aria-pressed="true">좌석 고르기</button>
-          <button class="btn" data-mode="view" aria-pressed="false">누르면 바로 3D 시야</button>
-          <button class="btn" data-mode="cmp" aria-pressed="false">좌석 2개 비교</button>
+          <button class="btn" data-mode="pick" aria-pressed="true">좌석 고르기 (누르면 3D 시야)</button>
+          <button class="btn" data-mode="cmp" aria-pressed="false">좌석 2개 나란히 비교</button>
         </div>
         <div class="hall">
           <div class="screenbar">SCREEN · 31m × 22.4m</div>
@@ -309,16 +308,17 @@ console.assert(seats.length === 624, '좌석 수가 624가 아님', seats.length
 console.assert(occlusion(byId.A23) === 0 && occlusion(byId.B23) > 0, '가림 계산 이상');
 
 // ══ 예매 데이터: CGV 공식 극장별 예매 화면에서 IMAX관 편성만 옮김 ══
-// 조회 시각 2026-12-06 02:12(한국 시간). 잔여석 수는 그 시각 기준이고, 어느 자리가 팔렸는지는 알 수 없어 예시로 배치함
-const CHECKED_AT = '2026-12-06 02:12';
+// 조회 시각 2026-12-06 11:35(한국 시간). 잔여석 수는 그 시각 기준이고, 어느 자리가 팔렸는지는 알 수 없어 예시로 배치함
+const CHECKED_AT = '2026-12-06 11:35';
 const DUNE_T = [['07:00', '09:40', '조조'], ['10:05', '12:45'], ['13:10', '15:50'], ['16:15', '18:55'], ['19:20', '22:00'], ['22:25', '25:05'], ['25:30', '28:10', '심야']];
-const duneDay = left => DUNE_T.map(([t, end, tag], i) => ({ t, end, left: left[i], tag }));
+const duneDay = left => DUNE_T.map(([t, end, tag], i) => ({ t, end, left: left[i], tag })).filter(s => s.left != null); // null = 그날 없는 회차
 const MOVIES = [
   { id: 'hope', title: '호프', en: 'HOPE', poster: 'https://cdn.cgv.co.kr/cgvpomsfilm/Movie/Thumbnail/Poster/030001/30001297/30001297_320.jpg', info: '청룡영화상 최우수작품상 수상 기념 앵콜 상영', age: '15', ageCls: 'a15', mins: 156, bg: 'linear-gradient(160deg,#0c0a09 10%,#7f1d1d 55%,#f59e0b)',
-    shows: { '2026-12-06': [{ t: '22:00', end: '24:46', left: 412, tag: '앵콜' }], '2026-12-07': [{ t: '22:00', end: '24:46', left: 454, tag: '앵콜' }], '2026-12-08': [{ t: '22:00', end: '24:46', left: 452, tag: '앵콜' }] } },
+    shows: { '2026-12-06': [{ t: '22:00', end: '24:46', left: 418, tag: '앵콜' }], '2026-12-07': [{ t: '22:00', end: '24:46', left: 453, tag: '앵콜' }], '2026-12-08': [{ t: '22:00', end: '24:46', left: 451, tag: '앵콜' }] } },
   { id: 'dune3', title: '듄-파트 3', en: 'DUNE: PART THREE', poster: 'https://cdn.cgv.co.kr/cgvpomsfilm/Movie/Thumbnail/Poster/030001/30001790/30001790_320.jpg', info: '액션 · 12월 16일 개봉', age: '12', ageCls: 'a12', mins: 150, bg: 'linear-gradient(160deg,#1c1206 10%,#9a5b13 55%,#fde68a)',
-    shows: { '2026-12-16': duneDay([0, 0, 3, 6, 4, 4, 6]), '2026-12-17': duneDay([5, 6, 6, 6, 6, 6, 7]), '2026-12-18': duneDay([6, 6, 6, 6, 6, 6, 7]),
-      '2026-12-19': duneDay([6, 6, 4, 6, 6, 6, 6]), '2026-12-20': duneDay([4, 5, 4, 6, 6, 7, 11]) } },
+    shows: { '2026-12-16': duneDay([0, 0, 3, 6, 4, 4, 6]), '2026-12-17': duneDay([5, 6, 6, 7, 6, 6, 8]), '2026-12-18': duneDay([6, 6, 6, 6, 6, 6, 7]),
+      '2026-12-19': duneDay([6, 6, 4, 6, 6, 6, 7]), '2026-12-20': duneDay([4, 5, 4, 6, 6, 6, 9]),
+      '2026-12-21': duneDay([27, 17, 15, 12, null, 27, 39]), '2026-12-22': duneDay([29, 19, 18, null, null, 21, 36]) } },
 ];
 const dateKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const keyDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -344,7 +344,16 @@ function soldFor(movie, key, show) {
   }).sort((a, b) => b[1] - a[1]);
   return new Set(ranked.slice(0, 624 - show.left).map(x => x[0]));
 }
-console.assert(soldFor(MOVIES[0], '2026-12-06', MOVIES[0].shows['2026-12-06'][0]).size === 212, '판매 좌석 수 계산 이상');
+console.assert(soldFor(MOVIES[0], '2026-12-06', MOVIES[0].shows['2026-12-06'][0]).size === 624 - 418, '판매 좌석 수 계산 이상');
+console.assert(MOVIES[1].shows['2026-12-22'].length === 5 && MOVIES[1].shows['2026-12-16'][0].left === 0, '회차 데이터 이상');
+// 예매 없이 둘러볼 때도 팔린 자리에 관객이 앉아 있도록, 가장 가까운 예매 가능 회차의 판매 좌석을 씀
+let roamSold = null;
+function nextShowSold() {
+  const now = Date.now();
+  for (const m of MOVIES) for (const k of Object.keys(m.shows).sort()) for (const s of m.shows[k])
+    if (startTime(keyDate(k), s.t).getTime() > now) return { label: `${m.title} ${k.slice(5).replace('-', '/')} ${s.t} 회차`, set: soldFor(m, k, s) };
+  return { label: '', set: new Set() };
+}
 function startTime(date, time) { const d = new Date(date); const [h, m] = time.split(':'); d.setHours(+h, +m, 0, 0); return d; }
 
 // ══ 예매 화면 ══
@@ -387,7 +396,7 @@ function renderMovies() {
     return `<button class="movie ${B.movie === m ? 'on' : ''}" data-id="${m.id}">
     <div class="poster" style="background:${m.bg}"><img src="${m.poster}" alt="${m.title} 포스터" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"><span class="fmt">IMAX LASER</span></div>
     <div class="meta"><b>${m.title}</b><span class="age ${m.ageCls}">${m.age}</span>${m.mins}분 · ${m.info}<br>IMAX관 상영: ${d0.getMonth() + 1}/${d0.getDate()}~${d1.getMonth() + 1}/${d1.getDate()} · ${Object.values(m.shows).flat().length}회</div></button>`;
-  }).join('') + `<p class="notice" style="grid-column:1/-1">CGV 용산아이파크몰 IMAX관에서 실제로 잡혀 있는 상영만 넣었습니다(CGV 공식 예매 화면, ${CHECKED_AT} 조회). 12월 9~15일은 조회 시점에 IMAX관 시간표가 없었고, 듄-파트 3은 12월 20일까지만 확인했습니다. 포스터는 CGV 공식 이미지입니다.</p>`;
+  }).join('') + `<p class="notice" style="grid-column:1/-1">CGV 용산아이파크몰 IMAX관에서 실제로 잡혀 있는 상영만 넣었습니다(CGV 공식 예매 화면, ${CHECKED_AT} 조회). 12월 9~15일은 조회 시점에 IMAX관 시간표가 없었고, 듄-파트 3은 열려 있던 12월 22일까지만 넣었습니다. 포스터는 CGV 공식 이미지입니다.</p>`;
 }
 $('movies').onclick = e => {
   const id = e.target.closest('.movie')?.dataset.id; if (!id) return;
@@ -464,7 +473,7 @@ function metricRows(s) {
 }
 function renderSide() {
   const s = lastSeat && byId[lastSeat];
-  const hint = { pick: '좌석을 누르면 고르고, 오른쪽에서 그 자리 시야 숫자를 봅니다.', view: '좌석을 누르면 그 자리 눈높이의 3D 시야로 바로 바뀝니다.', cmp: cmpPick.length ? `${cmpPick[0]} 선택됨. 두 번째 좌석을 누르세요.` : '비교할 좌석 두 개를 차례로 누르세요. 판매된 좌석도 볼 수 있습니다.' }[seatMode];
+  const hint = { pick: '좌석을 누르면 고르면서 그 자리 눈높이의 3D 시야가 열립니다. 다시 누르면 선택 취소.', cmp: cmpPick.length ? `${cmpPick[0]} 선택됨. 두 번째 좌석을 누르세요.` : '비교할 좌석 두 개를 차례로 누르세요. 판매된 좌석도 볼 수 있습니다.' }[seatMode];
   $('seatSide').innerHTML = `<h3>${s ? `${s.row}열 ${s.n}번` : '좌석 시야'}</h3><p class="empty">${hint}</p>
     ${s ? metricRows(s) + `<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn primary" id="sidePreview">이 자리 3D 시야 보기</button></div>` : ''}
     <p class="empty" style="margin-top:12px">선택한 좌석: <b>${B.seats.join(', ') || '없음'}</b> (${B.seats.length}/${headcount()})</p>`;
@@ -479,7 +488,6 @@ document.querySelector('.modes').onclick = e => {
 $('grid').onclick = e => {
   const id = e.target.closest('.seat')?.dataset.id; if (!id) return;
   lastSeat = id;
-  if (seatMode === 'view') return openSeats([id], 'preview');
   if (seatMode === 'cmp') {
     if (cmpPick.includes(id)) return;
     cmpPick.push(id);
@@ -492,6 +500,7 @@ $('grid').onclick = e => {
   else { if (B.seats.length >= headcount()) B.seats.shift(); B.seats.push(id); }
   B.seats.sort(seatOrder);
   renderSeats(); renderBar();
+  if (i < 0) openSeats([id], 'preview'); // 고른 자리의 3D 시야를 바로 엶(취소할 때는 안 엶)
 };
 
 function renderPay() {
@@ -712,7 +721,7 @@ function buildScene() {
 
 function setAudience(hiddenIds) {
   const m = new THREE.Matrix4(), zero = new THREE.Matrix4().makeScale(0, 0, 0);
-  const occupied = id => B.sold.has(id) || (B.ticket && B.ticket.seats.includes(id));
+  const occupied = id => hallSold().has(id) || (B.ticket && B.ticket.seats.includes(id));
   seats.forEach((s, i) => {
     const show = occupied(s.id) && !hiddenIds.includes(s.id);
     audience[0].setMatrixAt(i, show ? m.makeTranslation(s.x, s.h + G.headY, s.zf + 0.86) : zero);
@@ -805,9 +814,11 @@ async function initPhysics() {
 }
 // roam: 예매 없이 자유롭게 둘러보기(빈자리 아무 곳에나 앉기). 아니면 티켓의 내 좌석으로 안내
 let roam = false;
-const occupiedSeat = id => B.sold.has(id) || !!(B.ticket && B.ticket.seats.includes(id) && (roam || id !== B.ticket.mine));
+const hallSold = () => B.show || !roamSold ? B.sold : roamSold.set;
+const occupiedSeat = id => hallSold().has(id) || !!(B.ticket && B.ticket.seats.includes(id) && (roam || id !== B.ticket.mine));
 async function startWalk(fromSeat, asRoam = roam) {
   roam = asRoam || !B.ticket;
+  if (roam && !B.show) roamSold ??= nextShowSold();
   try { await ready; $('backend').textContent += ' · 물리 불러오는 중…'; await initPhysics(); }
   catch (err) { console.error(err); $('backend').textContent = '걷기용 물리 엔진을 불러오지 못함'; return; }
   finally { $('backend').textContent = $('backend').textContent.replace(' · 물리 불러오는 중…', RAPIER ? ' · 물리: Rapier' : ''); $('backend').textContent = $('backend').textContent.replace(/( · 물리: Rapier)+/, ' · 물리: Rapier'); }
@@ -821,7 +832,7 @@ async function startWalk(fromSeat, asRoam = roam) {
   setAudience(roam ? [] : [B.ticket.mine]);
   $('arrow').hidden = $('autoBtn').hidden = roam; marker.visible = !roam;
   if (roam) {
-    $('viewTitle').textContent = `상영관 둘러보기${B.time ? ` · ${B.movie.title} ${B.time} 회차 관객 표시` : ' · 빈 상영관'}`;
+    $('viewTitle').textContent = `상영관 둘러보기 · ${B.show ? `${B.movie.title} ${B.time}` : roamSold.label} 관객 ${hallSold().size}명 (자리는 예시)`;
     $('backBtn').textContent = '← 예매 화면으로';
     $('mission').innerHTML = `<b>자유롭게 둘러보기</b><br><small id="missionSub">빈 좌석 앞에서 E로 앉아 그 자리 시야를 봅니다</small>`;
   } else {
@@ -930,7 +941,7 @@ $('crowd').onchange = e => audience.forEach(a => a.visible = e.target.checked);
 
 // ══ 스크린에 내 이미지·영상 띄우기 (서버로 보내지 않고 이 브라우저 안에서만) ══
 const media = { tex: null, video: null, url: null, source: null, aspect: SCREEN.w / SCREEN.h };
-const MAX_TEX = 2048;
+const MAX_TEX = 2048, VIDEO_MAX = 1280;
 async function loadMedia(file) {
   if (!file) return;
   if (!/^(image|video)\//.test(file.type)) return toast('이미지나 영상 파일만 올릴 수 있어요');
@@ -954,9 +965,12 @@ async function loadMedia(file) {
       Object.assign(v, { src: media.url, loop: true, playsInline: true, muted: false, crossOrigin: 'anonymous', preload: 'auto' });
       await new Promise((ok, bad) => { v.onloadedmetadata = ok; v.onerror = () => bad(new Error('재생할 수 없는 영상 형식')); });
       await v.play().catch(() => { v.muted = true; return v.play(); });
-      media.video = v; media.tex = new THREE.VideoTexture(v); media.source = v; media.aspect = v.videoWidth / v.videoHeight;
+      // 긴 변을 1280px로 줄인 캔버스에 30fps로 옮겨 그려 GPU 업로드량을 줄임(4K 영상도 부드럽게)
+      const k = Math.min(1, VIDEO_MAX / Math.max(v.videoWidth, v.videoHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      media.video = v; media.vctx = c.getContext('2d'); media.tex = new THREE.CanvasTexture(c); media.source = c; media.aspect = v.videoWidth / v.videoHeight;
       $('soundBtn').hidden = false; updateSoundBtn();
-      toast(`영상 ${v.videoWidth}×${v.videoHeight} 재생 중${v.videoHeight > 1440 ? ' · 4K급이라 느리면 1080p 영상을 권해요' : ''}`);
+      toast(`영상 ${v.videoWidth}×${v.videoHeight}을 ${c.width}×${c.height}로 줄여 재생 중${v.muted ? ' · 소리는 버튼으로 켜세요' : ''}`);
     }
     media.tex.colorSpace = THREE.SRGBColorSpace; media.tex.generateMipmaps = !media.video; media.tex.needsUpdate = true;
     screenMat.map = media.tex; screenMat.needsUpdate = true;
@@ -973,7 +987,7 @@ function clearMedia(restore = true) {
   media.video?.pause(); if (media.video) media.video.removeAttribute('src');
   if (media.url) URL.revokeObjectURL(media.url);
   media.source?.close?.(); media.tex?.dispose();
-  Object.assign(media, { tex: null, video: null, url: null, source: null, aspect: SCREEN.w / SCREEN.h });
+  Object.assign(media, { tex: null, video: null, vctx: null, url: null, source: null, aspect: SCREEN.w / SCREEN.h });
   $('soundBtn').hidden = true;
   if (restore && screenMat) { screenMat.map = filmTex; screenMat.needsUpdate = true; fitScreen(SCREEN.w / SCREEN.h); $('mediaReset').hidden = true; }
 }
@@ -1004,8 +1018,12 @@ function sampleScreen(now) {
 
 let last = performance.now(), filmFrame = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (!media.source && now - filmFrame > 33) { filmFrame = now; drawFilm(now); filmTex.needsUpdate = true; } // 기본 영상 30fps
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; // 10fps까지는 실제 시간대로 움직임
+  if (now - filmFrame > 33) { // 기본 영상·올린 영상 모두 30fps로 갱신
+    filmFrame = now;
+    if (!media.source) { drawFilm(now); filmTex.needsUpdate = true; }
+    else if (media.vctx && media.video.readyState >= 2) { media.vctx.drawImage(media.video, 0, 0, media.source.width, media.source.height); media.tex.needsUpdate = true; }
+  }
   sampleScreen(now);
   light += (lightTarget - light) * Math.min(1, dt * 0.8);
   // 어두워져도 스크린 반사광으로 객석 윤곽이 보이게
@@ -1030,7 +1048,8 @@ function frame(now) {
     return;
   }
   if (mode === 'walk') {
-    for (let i = 0; i < sim.speed; i++) updateWalk(dt);
+    const n = Math.ceil(dt / 0.025); // 느린 컴퓨터에서도 0.025초 단위로 잘게 나눠 충돌·계단 검사
+    for (let i = 0; i < sim.speed * n; i++) updateWalk(dt / n);
     walkHud();
     mainCam.rotation.set(look.pitch, look.yaw, 0);
   } else {
@@ -1042,7 +1061,8 @@ function frame(now) {
 
 go('movie');
 // 확인용 창구(시험 스크립트가 씀)
-window.__cinema = { B, sim, seats, metrics, go, walkTo: id => walkTo(byId[id]), loadMedia,
+window.__cinema = { B, sim, seats, metrics, go, walkTo: id => walkTo(byId[id]), loadMedia, occupiedSeat, get hallSold() { return hallSold().size; },
+  toEntrance() { const p = { x: -14, y: 0.8, z: 3 }; pBody.setTranslation(p, true); pBody.setNextKinematicTranslation(p); auto = null; look = { yaw: Math.PI, pitch: 0 }; },
   get mode() { return mode; }, get nearSeat() { return nearSeat?.id; }, get pos() { return pBody?.translation(); }, get auto() { return !!auto; }, get light() { return light; } };
 </script>
 </body>
